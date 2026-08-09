@@ -1,5 +1,5 @@
 import type { GitHubStats } from '../lib/github'
-import { ACTIVITY_WINDOW_DAYS, REPO_PAGE_LIMIT } from '../lib/github'
+import { ACTIVITY_WINDOW_DAYS, REPO_SCAN_LIMIT } from '../lib/github'
 import { calculateTier } from '../lib/tier'
 import TierBadge from './TierBadge'
 import StatCard from './StatCard'
@@ -112,7 +112,11 @@ function Dashboard({ stats }: DashboardProps) {
           icon={<StarIcon />}
           label="받은 스타"
           value={stats.totalStars}
-          hint={stats.repoStatsTruncated ? `최근 ${REPO_PAGE_LIMIT}개 저장소 기준` : '포크 저장소 제외'}
+          hint={
+            stats.repoStatsTruncated
+              ? `최근 ${REPO_SCAN_LIMIT}개 저장소 기준 (일부 누락)`
+              : '포크 저장소 제외'
+          }
           accent="from-amber-300 to-orange-500"
           delayMs={0}
         />
@@ -137,8 +141,13 @@ function Dashboard({ stats }: DashboardProps) {
           icon={<PulseIcon />}
           label="최근 활동"
           value={stats.recentActivity}
-          suffix="건"
-          hint={`최근 ${ACTIVITY_WINDOW_DAYS}일 공개 이벤트`}
+          suffix={stats.activityUnavailable ? undefined : '건'}
+          hint={
+            stats.activityUnavailable
+              ? '조회 실패 — 점수에서 제외됨'
+              : `최근 ${ACTIVITY_WINDOW_DAYS}일 공개 이벤트`
+          }
+          unavailable={stats.activityUnavailable}
           accent="from-fuchsia-400 to-purple-600"
           delayMs={180}
         />
@@ -153,6 +162,19 @@ function Dashboard({ stats }: DashboardProps) {
         <p className="mt-1 text-xs text-white/40">
           스타·팔로워는 편차가 커서 로그 스케일로 환산합니다.
         </p>
+
+        {result.activityUnavailable ? (
+          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+            활동량을 가져오지 못해 나머지 항목만으로 환산한 점수입니다. 실제 티어와 다를 수 있어요.
+          </p>
+        ) : null}
+
+        {stats.repoStatsTruncated ? (
+          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+            공개 저장소가 {stats.publicRepos.toLocaleString('ko-KR')}개라 최근 {REPO_SCAN_LIMIT}개만
+            집계했습니다. 스타 합계와 언어 분포가 실제보다 적게 나올 수 있어요.
+          </p>
+        ) : null}
 
         <ul className="mt-6 space-y-4">
           {result.breakdown.map((item) => (
@@ -184,7 +206,10 @@ function Dashboard({ stats }: DashboardProps) {
         style={{ animationDelay: '300ms' }}
       >
         <h3 className="text-lg font-bold text-white">주 사용 언어</h3>
-        <p className="mt-1 mb-6 text-xs text-white/40">공개 저장소의 대표 언어 기준</p>
+        <p className="mt-1 mb-6 text-xs text-white/40">
+          공개 저장소의 대표 언어 기준
+          {stats.repoStatsTruncated ? ` · 최근 ${REPO_SCAN_LIMIT}개만 집계` : ''}
+        </p>
         <LanguageBar languages={stats.languages} />
       </section>
 
@@ -195,7 +220,10 @@ function Dashboard({ stats }: DashboardProps) {
           style={{ animationDelay: '360ms' }}
         >
           <h3 className="text-lg font-bold text-white">대표 저장소</h3>
-          <p className="mt-1 mb-6 text-xs text-white/40">스타가 많은 순</p>
+          <p className="mt-1 mb-6 text-xs text-white/40">
+            스타가 많은 순
+            {stats.repoStatsTruncated ? ` · 최근 ${REPO_SCAN_LIMIT}개 중에서` : ''}
+          </p>
 
           <ul className="space-y-3">
             {stats.topRepos.map((repo) => (
@@ -213,11 +241,18 @@ function Dashboard({ stats }: DashboardProps) {
                         {repo.description}
                       </p>
                     ) : null}
-                    {repo.language ? (
-                      <span className="mt-2 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">
-                        {repo.language}
-                      </span>
-                    ) : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {repo.language ? (
+                        <span className="inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">
+                          {repo.language}
+                        </span>
+                      ) : null}
+                      {repo.archived ? (
+                        <span className="inline-block rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-medium text-amber-300/80">
+                          보관됨
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3 text-xs tabular-nums text-white/50">

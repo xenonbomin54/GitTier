@@ -1,3 +1,5 @@
+import { readToken } from './token.ts'
+
 const API = 'https://api.github.com'
 
 /** 활동량 집계 기준 기간. GitHub 공개 이벤트는 최대 90일 · 300건까지만 제공된다. */
@@ -9,7 +11,18 @@ export const ACTIVITY_MAX = 300
 /** `/users/{u}/repos`는 한 번에 최대 100개까지만 가져온다. */
 export const REPO_PAGE_LIMIT = 100
 
-export type GitHubErrorKind = 'not_found' | 'rate_limit' | 'network' | 'unknown'
+/** 저장소를 최대 몇 페이지까지 훑을지. 요청 한도와 정확도의 절충값. */
+export const REPO_MAX_PAGES = 3
+
+/** 스타·언어 집계가 신뢰 가능한 최대 저장소 수. */
+export const REPO_SCAN_LIMIT = REPO_PAGE_LIMIT * REPO_MAX_PAGES
+
+export type GitHubErrorKind =
+  | 'not_found'
+  | 'rate_limit'
+  | 'bad_token'
+  | 'network'
+  | 'unknown'
 
 export class GitHubError extends Error {
   kind: GitHubErrorKind
@@ -29,7 +42,6 @@ interface RawUser {
   bio: string | null
   company: string | null
   location: string | null
-  blog: string | null
   followers: number
   following: number
   public_repos: number
@@ -59,6 +71,7 @@ export interface RepoSummary {
   language: string | null
   stars: number
   forks: number
+  archived: boolean
 }
 
 export interface LanguageStat {
@@ -75,7 +88,6 @@ export interface GitHubStats {
   bio: string | null
   company: string | null
   location: string | null
-  blog: string | null
   followers: number
   following: number
   publicRepos: number
@@ -85,10 +97,30 @@ export interface GitHubStats {
   totalForks: number
   /** 최근 90일 공개 활동 이벤트 수 (커밋 수가 아님) */
   recentActivity: number
+  /**
+   * 이벤트 조회가 실패해 활동량을 알 수 없는 경우 true.
+   * "활동이 0건"과 "조회 실패"는 전혀 다른 상태라서 반드시 구분해야 한다.
+   */
+  activityUnavailable: boolean
   topRepos: RepoSummary[]
   languages: LanguageStat[]
-  /** 공개 저장소가 100개를 넘어 스타 합계가 일부만 반영된 경우 true */
+  /** 저장소가 스캔 한도를 넘어 스타·언어 집계가 일부만 반영된 경우 true */
   repoStatsTruncated: boolean
+}
+
+/**
+ * 외부에서 온 URL은 스킴을 검증한 뒤에만 href/src로 넘긴다.
+ * 지금은 github.com이 만들어 준 값이라 안전하지만, 신뢰 경계에서 한 번
+ * 걸러 두면 이후 자유 입력 필드를 렌더하게 되어도 문제가 생기지 않는다.
+ */
+function safeHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -104,29 +136,52 @@ export interface GitHubStats {
  *
  * 배포 환경에서 인증이 필요해지면 토큰을 들고 있는 서버 프록시를 두어야 한다.
  * 클라이언트에 토큰을 안전하게 넣을 방법은 없다.
+ *
+ * `import.meta.env`는 Vite 전용이라 순수 Node(QA 하네스)에서는 존재하지 않는다.
+ * try/catch로 감싸되 `import.meta.env.DEV` 리터럴 자체는 그대로 두어야 한다.
+ * Vite가 이 문자열을 정적 치환해야 죽은 가지 제거가 동작하기 때문이다.
  */
-const DEV_TOKEN: string | undefined = import.meta.env.DEV
-  ? import.meta.env.VITE_GITHUB_TOKEN
-  : undefined
+function readDevToken(): string | undefined {
+  try {
+    return import.meta.env.DEV ? import.meta.env.VITE_GITHUB_TOKEN : undefined
+  } catch {
+    return undefined
+  }
+}
 
-function buildHeaders(): HeadersInit {
+const DEV_TOKEN: string | undefined = readDevToken()
+
+/**
+ * 매 요청마다 토큰을 다시 읽는다.
+ *
+ * 모듈 로드 시점에 한 번만 읽으면, 사용자가 모달에서 토큰을 저장한 뒤에도
+ * 새로고침 전까지 비인증으로 계속 요청하게 된다. 그래서 호출 시점에 조회한다.
+ *
+ * 우선순위: 사용자가 저장한 토큰 > 개발용 .env 토큰 > 없음(비인증)
+ */
+function resolveToken(override?: string): string | undefined {
+  return override ?? readToken() ?? DEV_TOKEN
+}
+
+function buildHeaders(override?: string): HeadersInit {
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json' }
 
   // 토큰이 있으면 한도가 60/시간 -> 5,000/시간으로 올라간다.
   // 없으면 비인증으로 그대로 동작한다 (토큰은 선택 사항).
-  if (DEV_TOKEN) {
-    headers.Authorization = `Bearer ${DEV_TOKEN}`
+  const token = resolveToken(override)
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
   }
 
   return headers
 }
 
-async function getJson<T>(url: string): Promise<T> {
+async function getJson<T>(url: string, tokenOverride?: string): Promise<T> {
   let response: Response
 
   try {
     response = await fetch(url, {
-      headers: buildHeaders(),
+      headers: buildHeaders(tokenOverride),
     })
   } catch {
     throw new GitHubError('network', '네트워크에 연결할 수 없어요. 연결 상태를 확인해 주세요.')
@@ -140,14 +195,24 @@ async function getJson<T>(url: string): Promise<T> {
     throw new GitHubError('not_found', '그런 사용자를 찾을 수 없어요. 아이디를 다시 확인해 주세요.')
   }
 
+  // 토큰이 틀렸거나 폐기된 경우. 저장된 토큰이 만료됐을 때도 여기로 온다.
+  if (response.status === 401) {
+    throw new GitHubError(
+      'bad_token',
+      '토큰이 유효하지 않아요. 폐기되었거나 잘못 입력된 토큰일 수 있어요.',
+    )
+  }
+
   // 비인증 요청은 시간당 60회 제한. 초과 시 403 또는 429로 돌아온다.
   if (response.status === 403 || response.status === 429) {
     const remaining = response.headers.get('x-ratelimit-remaining')
     if (remaining === '0' || response.status === 429) {
-      const reset = Number(response.headers.get('x-ratelimit-reset'))
-      const waitMin = Number.isFinite(reset)
-        ? Math.max(1, Math.ceil((reset * 1000 - Date.now()) / 60000))
-        : null
+      // Number(null)과 Number('')은 0이라 isFinite를 통과해 버린다.
+      // 헤더가 없으면(429 secondary limit, 헤더 제거 프록시) 시간을 추정하지 않는다.
+      const rawReset = response.headers.get('x-ratelimit-reset')
+      const reset = rawReset ? Number(rawReset) : Number.NaN
+      const waitMs = Number.isFinite(reset) ? reset * 1000 - Date.now() : Number.NaN
+      const waitMin = Number.isFinite(waitMs) && waitMs > 0 ? Math.ceil(waitMs / 60000) : null
       throw new GitHubError(
         'rate_limit',
         waitMin
@@ -167,6 +232,8 @@ function yearsSince(iso: string): number {
   return Math.max(0, (Date.now() - start) / (365.25 * 24 * 60 * 60 * 1000))
 }
 
+const TOP_LANGUAGE_COUNT = 6
+
 function summarizeRepos(repos: RawRepo[]) {
   let totalStars = 0
   let totalForks = 0
@@ -185,31 +252,67 @@ function summarizeRepos(repos: RawRepo[]) {
 
   const languageTotal = [...languageCounts.values()].reduce((sum, n) => sum + n, 0)
 
-  const languages: LanguageStat[] = [...languageCounts.entries()]
+  const ranked = [...languageCounts.entries()]
     .map(([name, count]) => ({ name, count, ratio: languageTotal ? count / languageTotal : 0 }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 6)
 
+  const languages: LanguageStat[] = ranked.slice(0, TOP_LANGUAGE_COUNT)
+
+  // 상위 N개만 자르면 비율 합이 100%가 안 되어 막대가 덜 찬 채로 렌더된다.
+  // 나머지를 "기타"로 묶어 항상 100%가 되게 한다.
+  const restRatio = ranked.slice(TOP_LANGUAGE_COUNT).reduce((sum, item) => sum + item.ratio, 0)
+  if (restRatio > 0) {
+    const restCount = ranked.slice(TOP_LANGUAGE_COUNT).reduce((sum, item) => sum + item.count, 0)
+    languages.push({ name: '기타', count: restCount, ratio: restRatio })
+  }
+
+  // 점수 집계와 동일한 필터를 쓴다. archived를 여기서만 빼면
+  // 보관된 저장소의 스타는 점수에 들어가는데 목록에는 안 보여서
+  // 사용자가 자기 점수를 화면으로 설명할 수 없게 된다.
   const topRepos: RepoSummary[] = repos
-    .filter((repo) => !repo.fork && !repo.archived)
+    .filter((repo) => !repo.fork)
     .sort((a, b) => b.stargazers_count - a.stargazers_count)
     .slice(0, 5)
     .map((repo) => ({
       name: repo.name,
-      url: repo.html_url,
+      url: safeHttpUrl(repo.html_url) ?? '',
       description: repo.description,
       language: repo.language,
       stars: repo.stargazers_count,
       forks: repo.forks_count,
+      archived: repo.archived,
     }))
 
   return { totalStars, totalForks, languages, topRepos }
 }
 
-function fetchEventPage(encoded: string, page: number): Promise<RawEvent[]> {
+/**
+ * 저장소 목록을 최대 `REPO_MAX_PAGES` 페이지까지 모은다.
+ *
+ * `sort=pushed`라서 첫 페이지는 "최근에 푸시된 100개"일 뿐, 스타 순이 아니다.
+ * 몇 년 방치된 고스타 저장소가 첫 페이지 밖으로 밀리면 스타 합계가
+ * 통째로 누락되어 티어가 몇 단계씩 낮게 나온다. 그래서 저장소가 많은
+ * 계정은 추가 페이지를 더 받는다. 100개 이하인 대다수 계정은 1요청 그대로다.
+ */
+async function fetchAllRepos(encoded: string, publicRepos: number): Promise<RawRepo[]> {
+  const pages = Math.min(REPO_MAX_PAGES, Math.max(1, Math.ceil(publicRepos / REPO_PAGE_LIMIT)))
+
+  const results = await Promise.all(
+    Array.from({ length: pages }, (_, index) =>
+      getJson<RawRepo[]>(
+        `${API}/users/${encoded}/repos?per_page=${REPO_PAGE_LIMIT}&sort=pushed&page=${index + 1}`,
+      ).catch(() => [] as RawRepo[]),
+    ),
+  )
+
+  return results.flat()
+}
+
+/** 실패를 빈 배열로 감추면 "활동 없음"과 구분이 안 되므로 null로 구분한다. */
+function fetchEventPage(encoded: string, page: number): Promise<RawEvent[] | null> {
   return getJson<RawEvent[]>(
     `${API}/users/${encoded}/events/public?per_page=100&page=${page}`,
-  ).catch(() => [])
+  ).catch(() => null)
 }
 
 function countRecentActivity(events: RawEvent[]): number {
@@ -222,6 +325,42 @@ function countRecentActivity(events: RawEvent[]): number {
     const at = new Date(event.created_at).getTime()
     return Number.isFinite(at) && at >= cutoff
   }).length
+}
+
+export interface RateLimitInfo {
+  limit: number
+  remaining: number
+}
+
+interface RawRateLimit {
+  resources?: { core?: { limit?: number; remaining?: number } }
+}
+
+/**
+ * 저장하기 전에 토큰이 실제로 동작하는지 확인한다.
+ *
+ * `/rate_limit`을 쓰는 이유: 스코프가 하나도 없는 토큰도 통과하며(공개 데이터
+ * 조회에는 스코프가 필요 없다), 이 엔드포인트 자체는 한도를 소모하지 않는다.
+ * 덤으로 상향된 한도 수치를 사용자에게 바로 보여 줄 수 있다.
+ */
+export async function verifyToken(token: string): Promise<RateLimitInfo> {
+  const trimmed = token.trim()
+  if (!trimmed) {
+    throw new GitHubError('bad_token', '토큰을 입력해 주세요.')
+  }
+
+  const data = await getJson<RawRateLimit>(`${API}/rate_limit`, trimmed)
+  const core = data.resources?.core
+
+  const limit = typeof core?.limit === 'number' ? core.limit : 0
+  const remaining = typeof core?.remaining === 'number' ? core.remaining : 0
+
+  // 인증이 붙으면 한도가 60을 넘는다. 60 그대로면 토큰이 무시된 것이다.
+  if (limit <= 60) {
+    throw new GitHubError('bad_token', '토큰이 적용되지 않았어요. 다시 확인해 주세요.')
+  }
+
+  return { limit, remaining }
 }
 
 export function normalizeUsername(input: string): string {
@@ -249,33 +388,32 @@ export async function fetchGitHubStats(rawUsername: string): Promise<GitHubStats
 
   const encoded = encodeURIComponent(username)
 
-  const [user, repos, firstEvents] = await Promise.all([
+  // 저장소 페이지 수는 프로필의 public_repos를 봐야 정하므로 프로필을 먼저 받는다.
+  const [user, firstEvents] = await Promise.all([
     getJson<RawUser>(`${API}/users/${encoded}`),
-    getJson<RawRepo[]>(`${API}/users/${encoded}/repos?per_page=${REPO_PAGE_LIMIT}&sort=pushed`),
-    // 이벤트는 실패해도 치명적이지 않으므로 활동량 0으로 이어서 진행한다.
     fetchEventPage(encoded, 1),
   ])
 
   // 첫 페이지가 꽉 찼을 때만 나머지를 더 가져온다.
-  // 비인증 한도가 시간당 60회뿐이라 활동이 적은 계정에 요청을 낭비하지 않는다.
-  const events =
-    firstEvents.length < 100
-      ? firstEvents
-      : firstEvents.concat(
-          ...(await Promise.all([fetchEventPage(encoded, 2), fetchEventPage(encoded, 3)])),
-        )
+  // 요청 한도를 활동이 적은 계정에 낭비하지 않기 위함이다.
+  let events = firstEvents
+  if (firstEvents !== null && firstEvents.length >= 100) {
+    const rest = await Promise.all([fetchEventPage(encoded, 2), fetchEventPage(encoded, 3)])
+    events = firstEvents.concat(...rest.map((page) => page ?? []))
+  }
 
+  const repos = await fetchAllRepos(encoded, user.public_repos)
   const { totalStars, totalForks, languages, topRepos } = summarizeRepos(repos)
 
   return {
     login: user.login,
     name: user.name,
-    avatarUrl: user.avatar_url,
-    profileUrl: user.html_url,
+    avatarUrl: safeHttpUrl(user.avatar_url) ?? '',
+    profileUrl:
+      safeHttpUrl(user.html_url) ?? `https://github.com/${encodeURIComponent(user.login)}`,
     bio: user.bio,
     company: user.company,
     location: user.location,
-    blog: user.blog || null,
     followers: user.followers,
     following: user.following,
     publicRepos: user.public_repos,
@@ -283,9 +421,10 @@ export async function fetchGitHubStats(rawUsername: string): Promise<GitHubStats
     accountAgeYears: yearsSince(user.created_at),
     totalStars,
     totalForks,
-    recentActivity: countRecentActivity(events),
+    recentActivity: events === null ? 0 : countRecentActivity(events),
+    activityUnavailable: events === null,
     topRepos,
     languages,
-    repoStatsTruncated: user.public_repos > REPO_PAGE_LIMIT,
+    repoStatsTruncated: user.public_repos > REPO_SCAN_LIMIT,
   }
 }

@@ -1,7 +1,11 @@
 import type { GitHubStats } from './github'
-// 확장자 명시: tsconfig의 allowImportingTsExtensions 설정이며,
-// Node로 직접 실행하는 QA 하네스에서도 해석되도록 한다.
+// 확장자를 명시한 이유: tsconfig의 allowImportingTsExtensions가 켜져 있고,
+// .omc/autopilot/verify-tier.ts 를 Node로 직접 실행해 점수 로직을 검증할 때
+// 확장자 없는 경로는 Node ESM에서 해석되지 않기 때문이다.
 import { ACTIVITY_MAX } from './github.ts'
+
+/** 총점. TIERS의 경계값과 각 항목 배점의 합이 모두 이 값을 기준으로 한다. */
+export const MAX_SCORE = 1000
 
 /**
  * 각 항목의 "만점" 기준값.
@@ -133,6 +137,8 @@ export interface TierResult {
   progressToNext: number
   pointsToNext: number
   breakdown: ScoreBreakdown[]
+  /** 활동량을 못 가져와 남은 항목만으로 환산한 점수인 경우 true */
+  activityUnavailable: boolean
 }
 
 /**
@@ -197,7 +203,16 @@ export function calculateTier(stats: GitHubStats): TierResult {
     },
   ]
 
-  const score = Math.round(breakdown.reduce((sum, item) => sum + item.points, 0))
+  // 활동량 조회가 실패했을 때 그 항목을 0점 처리하면 티어가 최대 2단계까지
+  // 부당하게 낮아진다. 대신 해당 항목을 빼고 남은 배점으로 환산한다.
+  const counted = stats.activityUnavailable
+    ? breakdown.filter((item) => item.key !== 'activity')
+    : breakdown
+
+  const countedMax = counted.reduce((sum, item) => sum + item.max, 0)
+  const rawPoints = counted.reduce((sum, item) => sum + item.points, 0)
+  const score = countedMax > 0 ? Math.round((rawPoints / countedMax) * MAX_SCORE) : 0
+
   const tier = tierForScore(score)
   const tierIndex = TIERS.indexOf(tier)
   const nextTier = TIERS[tierIndex + 1] ?? null
@@ -212,6 +227,7 @@ export function calculateTier(stats: GitHubStats): TierResult {
     nextTier,
     progressToNext,
     pointsToNext: nextTier ? Math.max(0, nextTier.min - score) : 0,
-    breakdown: breakdown.map((item) => ({ ...item, points: Math.round(item.points) })),
+    breakdown: counted.map((item) => ({ ...item, points: Math.round(item.points) })),
+    activityUnavailable: stats.activityUnavailable,
   }
 }

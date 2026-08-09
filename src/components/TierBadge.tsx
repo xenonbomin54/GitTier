@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TierResult } from '../lib/tier'
+import { MAX_SCORE } from '../lib/tier'
 
 const RADIUS = 78
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
@@ -14,7 +15,7 @@ function TierBadge({ result }: TierBadgeProps) {
   // 마운트 직후 0 → 실제 값으로 흘러가게 해서 링이 차오르는 느낌을 준다.
   const [filled, setFilled] = useState(0)
   useEffect(() => {
-    const id = requestAnimationFrame(() => setFilled(score / 1000))
+    const id = requestAnimationFrame(() => setFilled(Math.min(1, score / MAX_SCORE)))
     return () => cancelAnimationFrame(id)
   }, [score])
 
@@ -51,7 +52,7 @@ function TierBadge({ result }: TierBadgeProps) {
             {score}
           </span>
           <span className="mt-0.5 text-xs font-medium tracking-widest text-white/40">
-            / 1000 점
+            / {MAX_SCORE} 점
           </span>
         </div>
       </div>

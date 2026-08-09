@@ -1,22 +1,50 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Username from './components/username'
 import Dashboard from './components/Dashboard'
+import TokenModal from './components/TokenModal'
 import { fetchGitHubStats, GitHubError } from './lib/github'
 import type { GitHubStats } from './lib/github'
+import { readToken } from './lib/token'
 
 function App() {
   const [stats, setStats] = useState<GitHubStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  async function handleSearch(username: string) {
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalFromRateLimit, setModalFromRateLimit] = useState(false)
+  const [hasToken, setHasToken] = useState(false)
+
+  /** 한도 초과로 실패한 검색어. 토큰 저장 직후 자동으로 다시 시도한다. */
+  const [pendingUsername, setPendingUsername] = useState<string | null>(null)
+
+  useEffect(() => {
+    setHasToken(readToken() !== null)
+  }, [])
+
+  const runSearch = useCallback(async (username: string) => {
     setLoading(true)
     setError(null)
 
     try {
       setStats(await fetchGitHubStats(username))
+      setPendingUsername(null)
     } catch (caught) {
       setStats(null)
+
+      // 한도 초과와 잘못된 토큰은 사용자가 직접 해결할 수 있는 문제다.
+      // 막다른 에러 배너 대신 토큰 입력 모달로 안내한다.
+      if (
+        caught instanceof GitHubError &&
+        (caught.kind === 'rate_limit' || caught.kind === 'bad_token')
+      ) {
+        setPendingUsername(username)
+        setModalFromRateLimit(caught.kind === 'rate_limit')
+        setModalOpen(true)
+        setError(null)
+        return
+      }
+
       setError(
         caught instanceof GitHubError
           ? caught.message
@@ -25,7 +53,27 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  const handleTokenSaved = useCallback(() => {
+    setModalOpen(false)
+    setHasToken(true)
+    // 토큰을 넣은 이유가 이 검색이었으니 바로 이어서 처리한다.
+    if (pendingUsername) void runSearch(pendingUsername)
+  }, [pendingUsername, runSearch])
+
+  const handleModalClose = useCallback(() => {
+    setModalOpen(false)
+    setHasToken(readToken() !== null)
+
+    // 한도 초과로 자동으로 열린 모달을 그냥 닫으면 화면에 아무 설명이 없다.
+    // 이때만 실패 사유를 남긴다. 상단 배지로 직접 연 경우에는 남기지 않는다.
+    if (modalFromRateLimit && pendingUsername) {
+      setError(
+        'GitHub API 요청 한도를 넘었어요. 잠시 뒤에 다시 시도하거나 개인 토큰을 등록해 주세요.',
+      )
+    }
+  }, [modalFromRateLimit, pendingUsername])
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#06060c]">
@@ -47,10 +95,21 @@ function App() {
           stats ? 'pt-14 pb-10' : 'pt-24 pb-16 sm:pt-32'
         }`}
       >
-        <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-white/50 backdrop-blur-xl">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-          GitHub 공개 API 기반 · 로그인 불필요
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setModalFromRateLimit(false)
+            setModalOpen(true)
+          }}
+          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-white/50 backdrop-blur-xl transition hover:border-white/20 hover:text-white/80"
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              hasToken ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'
+            }`}
+          />
+          {hasToken ? '토큰 적용됨 · 시간당 5,000회' : '비인증 · 시간당 60회 (토큰 등록)'}
+        </button>
 
         <h1
           className={`mt-6 font-black tracking-tighter text-white ${
@@ -69,7 +128,7 @@ function App() {
         </p>
 
         <div className="mt-10">
-          <Username onSubmit={handleSearch} loading={loading} />
+          <Username onSubmit={runSearch} loading={loading} />
         </div>
 
         {error ? (
@@ -92,12 +151,19 @@ function App() {
 
         {stats ? <Dashboard key={stats.login} stats={stats} /> : null}
 
-        {!stats && !loading && !error ? (
+        {!stats && !loading && !error && !modalOpen ? (
           <p className="pb-24 text-center text-sm text-white/25">
             예시로 <span className="font-semibold text-white/40">torvalds</span> 를 입력해 보세요
           </p>
         ) : null}
       </main>
+
+      <TokenModal
+        open={modalOpen}
+        triggeredByRateLimit={modalFromRateLimit}
+        onClose={handleModalClose}
+        onSaved={handleTokenSaved}
+      />
     </div>
   )
 }

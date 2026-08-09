@@ -26,7 +26,11 @@ const LANGUAGE_COLORS: Record<string, string> = {
 const FALLBACK_COLORS = ['#8b5cf6', '#06b6d4', '#f43f5e', '#22c55e', '#f59e0b', '#ec4899']
 
 function colorFor(name: string, index: number): string {
-  return LANGUAGE_COLORS[name] ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length]
+  // 일반 객체는 'constructor', 'toString' 같은 키에서 프로토타입 값을 돌려주므로
+  // ?? 폴백이 동작하지 않는다. 소유 프로퍼티만 본다.
+  return Object.hasOwn(LANGUAGE_COLORS, name)
+    ? LANGUAGE_COLORS[name]
+    : FALLBACK_COLORS[index % FALLBACK_COLORS.length]
 }
 
 interface LanguageBarProps {
