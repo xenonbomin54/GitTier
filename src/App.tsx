@@ -11,7 +11,7 @@ const TITLE = (
   <>
     즉석에서 보는
     <br />
-    <span className="text-violet-200">내 GITHUB 티어</span>
+    <span className="text-violet-400">내 GITHUB 티어</span>
   </>
 )
 
@@ -130,9 +130,11 @@ function App() {
         </button>
       </div>
 
+      {/* 검색 전에는 제목·입력창 묶음을 화면 정중앙에 둔다.
+          결과가 나오면 대시보드가 아래로 이어지므로 일반적인 상단 헤더로 돌아간다. */}
       <header
-        className={`mx-auto w-full max-w-3xl px-4 text-center transition-all duration-500 ${
-          stats ? 'pt-20 pb-10' : 'pt-24 pb-16 sm:pt-32'
+        className={`mx-auto flex w-full max-w-3xl flex-col justify-center px-4 text-center ${
+          stats ? 'pt-20 pb-10' : 'min-h-dvh py-24'
         }`}
       >
         <h1
@@ -162,6 +164,12 @@ function App() {
           <Username onSubmit={runSearch} loading={loading} />
         </div>
 
+        {/* 첫 화면은 헤더가 화면 전체를 차지하므로, 이 안내를 헤더 밖에 두면
+            스크롤해야 보인다. 입력창과 같은 묶음에 둔다. */}
+        {loading && !stats ? (
+          <p className="mt-6 text-sm text-white/40">GitHub에서 데이터를 가져오는 중...</p>
+        ) : null}
+
         {error ? (
           <div
             role="alert"
@@ -173,16 +181,7 @@ function App() {
         ) : null}
       </header>
 
-      <main>
-        {loading && !stats ? (
-          <p className="pb-24 text-center text-sm text-white/40">
-            GitHub에서 데이터를 가져오는 중...
-          </p>
-        ) : null}
-
-        {stats ? <Dashboard key={stats.login} stats={stats} /> : null}
-
-      </main>
+      <main>{stats ? <Dashboard key={stats.login} stats={stats} /> : null}</main>
 
       <TokenModal
         open={modalOpen}
