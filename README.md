@@ -1,32 +1,155 @@
-# React + TypeScript + Vite
+# GitTier
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+깃허브 사용자명만 입력하면 공개 활동을 분석해 **브론즈~챌린저** 티어로 보여주는 웹앱.
 
-Currently, two official plugins are available:
+로그인 없이 동작하며, 백엔드 없이 브라우저에서 GitHub 공개 API를 직접 호출합니다.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+---
+
+## 주요 기능
+
+- 프로필 · 스타 · 팔로워 · 최근 활동을 한 번에 조회
+- 가중 점수(0~1000)를 계산해 8단계 티어로 시각화
+- 점수 구성 항목별 기여도 표시 — 왜 이 티어인지 화면에서 설명됨
+- 주 사용 언어 분포, 대표 저장소 목록
+- 요청 한도 초과 시 개인 토큰(PAT) 입력 모달로 안내
+
+## 티어 기준
+
+점수는 1000점 만점이며, 아래 구간에 따라 티어가 정해집니다.
+
+| 티어 | 최소 점수 |
+|---|---|
+| Bronze (브론즈) | 0 |
+| Silver (실버) | 150 |
+| Gold (골드) | 300 |
+| Platinum (플래티넘) | 450 |
+| Diamond (다이아몬드) | 580 |
+| Master (마스터) | 700 |
+| Grandmaster (그랜드마스터) | 800 |
+| Challenger (챌린저) | 900 |
+
+## 점수 산정 방식
+
+| 항목 | 배점 | 만점 기준 |
+|---|---|---|
+| 받은 스타 | 350 | 100,000개 |
+| 팔로워 | 250 | 30,000명 |
+| 최근 활동 | 200 | 300건 (최근 90일) |
+| 공개 저장소 | 150 | 150개 |
+| 계정 연차 | 50 | 10년 |
+
+**로그 스케일을 쓰는 이유.** 스타와 팔로워는 분포의 롱테일이 극심합니다. 선형으로 환산하면
+상위 몇 명이 구간을 전부 잠식해서 나머지 사용자가 전원 최하위로 뭉칩니다. 그래서
+`log10` 기반으로 정규화했고, 만점 기준값은 실제 계정 데이터로 보정했습니다.
+
+만점 기준을 넉넉히 잡은 것도 같은 이유입니다. 기준이 낮으면 스타 3.9만 개인 계정과
+69만 개인 계정이 똑같이 만점을 받아 서로 구분되지 않습니다.
+
+## GitHub 토큰 (선택)
+
+비인증 요청은 **IP 기준 시간당 60회**로 제한됩니다. 조회 1회당 3~7개의 요청을 쓰므로
+(프로필 1 + 저장소 1~3 + 활동 1~3) 연속으로 검색하면 금방 한도에 걸립니다.
+한도를 넘으면 에러 대신 토큰 입력 모달이 뜹니다.
+
+토큰을 등록하면 **시간당 5,000회**로 늘어납니다.
+
+1. [github.com/settings/tokens](https://github.com/settings/tokens/new?description=GitTier&scopes=) 에서 토큰 발급
+2. **권한(scope)은 하나도 선택하지 마세요** — 공개 정보만 읽으므로 필요 없습니다
+3. 앱 상단 배지 또는 한도 초과 모달에서 붙여넣기
+
+### 토큰은 어떻게 다뤄지나
+
+- 입력한 토큰은 **해당 브라우저의 `localStorage`에만** 저장됩니다. 서버로 전송되지 않습니다
+  (애초에 서버가 없습니다).
+- 저장 전에 `/rate_limit`을 호출해 실제로 동작하는 토큰인지 확인합니다.
+- 토큰은 `https://api.github.com` 외의 어떤 호스트로도 전송되지 않습니다. 이 규칙은
+  관례가 아니라 `getJson()`의 주소 검사로 강제됩니다.
+- 프로덕션 빌드에는 CSP가 주입되어 `connect-src`가 `api.github.com`으로 제한됩니다.
+- 공용 PC에서는 사용 후 모달의 **토큰 삭제**를 눌러 주세요.
+
+> `localStorage`는 같은 출처의 스크립트라면 읽을 수 있습니다. 스코프 없는 토큰을
+> 쓰는 것을 권장하는 이유입니다. 스코프가 없으면 유출되더라도 공개 정보 조회
+> 한도 외에는 쓸 수 없습니다.
+
+### 개발용 `.env` (선택)
+
+로컬 개발 중 매번 모달에 입력하기 번거로우면 `.env`를 쓸 수 있습니다.
+
+```bash
+cp .env.example .env
+# VITE_GITHUB_TOKEN="ghp_..." 채우기
+```
+
+이 값은 `import.meta.env.DEV` 뒤에 있어 **프로덕션 빌드에서 제거**됩니다. 확인:
+
+```bash
+npm run build && grep -rE "ghp_[A-Za-z0-9]{20,}" dist/   # 결과가 없어야 정상
+```
+
+> 패턴에 길이 조건(`{20,}`)이 붙은 이유: 토큰 입력창의 placeholder 문자열
+> `ghp_…` 가 번들에 정상적으로 포함되므로, 단순히 `grep "ghp_"` 로 찾으면
+> 실제 토큰이 없는데도 결과가 잡힙니다.
+
+`.env`는 `.gitignore`에 등록되어 있습니다. 커밋하지 마세요.
+
+## 알려진 한계
+
+정확도에 영향을 주는 제약들입니다. 화면에도 해당되는 경우 경고가 표시됩니다.
+
+- **기여도는 커밋 수가 아닙니다.** GitHub REST API는 커밋 수를 제공하지 않고,
+  `PushEvent`의 `size`/`commits` 필드도 응답에서 누락됩니다. 그래서 **최근 90일
+  공개 활동 이벤트 수**를 대신 사용합니다. UI에도 "최근 활동"으로 표기됩니다.
+- **활동 이벤트는 최대 300건 · 90일**까지만 조회됩니다 (GitHub 제한).
+- **저장소는 최대 300개**까지 집계합니다. 그 이상이면 스타 합계와 언어 분포가
+  일부만 반영되며, 해당 사용자에게는 경고가 표시됩니다.
+- **비공개 저장소와 조직 기여는 포함되지 않습니다.** 공개 API 범위 밖입니다.
+- 포크한 저장소는 스타·언어 집계에서 제외합니다.
+- 활동량 조회에 실패하면 그 항목을 빼고 남은 배점으로 환산합니다.
+  실패를 0점으로 처리하면 티어가 부당하게 낮아지기 때문입니다.
+
+> 티어는 이 프로젝트의 자체 기준이며 **GitHub 공식 지표가 아닙니다.**
+
+## 기술 스택
+
+| | |
+|---|---|
+| React | 19 |
+| TypeScript | 6 |
+| Vite | 8 |
+| Tailwind CSS | 4 (`@tailwindcss/vite`) |
+| Lint | oxlint |
+
+## 프로젝트 구조
+
+```
+src/
+├── App.tsx                  # 상태 관리(idle/loading/error), 모달 연동
+├── lib/
+│   ├── github.ts            # API 호출, 에러 분류, 토큰 주입
+│   ├── tier.ts              # 점수·티어 계산 (순수 함수)
+│   └── token.ts             # localStorage 토큰 보관
+└── components/
+    ├── Dashboard.tsx        # 메인 대시보드
+    ├── TierBadge.tsx        # 티어 배지 + 점수 링
+    ├── StatCard.tsx         # 지표 카드
+    ├── LanguageBar.tsx      # 언어 분포 막대
+    ├── TokenModal.tsx       # PAT 입력 모달
+    └── username.tsx         # 사용자명 입력
+```
+
+점수 로직(`lib/tier.ts`)은 React에 의존하지 않는 순수 함수라 단독으로 검증할 수 있습니다.
+
+## 스크립트
+
+| 명령 | 설명 |
+|---|---|
+| `npm run dev` | 개발 서버 |
+| `npm run build` | 타입 체크 + 프로덕션 빌드 |
+| `npm run preview` | 빌드 결과 미리보기 |
+| `npm run lint` | oxlint |

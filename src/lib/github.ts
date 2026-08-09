@@ -132,7 +132,8 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
  *
  * 그래서 `import.meta.env.DEV` 뒤에 둔다. 프로덕션 빌드에서 이 값은
  * `false`로 치환되고, 번들러가 죽은 가지를 제거하면서 토큰 문자열까지 사라진다.
- * 확인 방법: `npm run build && grep -r "ghp_" dist/` → 결과 없음이 정상.
+ * 확인 방법: `npm run build && grep -rE "ghp_[A-Za-z0-9]{20,}" dist/` → 결과 없음이 정상.
+ * (길이 조건이 없으면 토큰 입력창 placeholder의 "ghp_…"가 잡혀 오탐이 난다)
  *
  * 배포 환경에서 인증이 필요해지면 토큰을 들고 있는 서버 프록시를 두어야 한다.
  * 클라이언트에 토큰을 안전하게 넣을 방법은 없다.
