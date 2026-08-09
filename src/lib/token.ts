@@ -54,7 +54,10 @@ export function clearToken(): void {
 
 /**
  * 화면 표시용 마스킹. 토큰 전체를 다시 보여 줄 이유가 없다.
- * 예: ghp_n965...VNQLG
+ * 예: ghp_XXXX…XXXXX
+ *
+ * 주의: 예시에 실제 토큰 값을 쓰지 말 것. 마스킹된 형태라도 접두/접미가
+ * 그대로 남아 저장소에 영구히 공개된다.
  */
 export function maskToken(token: string): string {
   if (token.length <= 12) return '•'.repeat(token.length)

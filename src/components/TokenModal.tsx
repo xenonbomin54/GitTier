@@ -27,9 +27,17 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
 
   const storageAvailable = isStorageAvailable()
 
-  // 열릴 때마다 입력 상태를 초기화한다. 이전 시도의 에러가 남아 있으면 혼란스럽다.
+  // 열릴 때 입력 상태를 초기화하고, 닫힐 때 평문 토큰을 state에서 지운다.
+  // 이 컴포넌트는 항상 마운트된 채 null만 반환하므로, 정리하지 않으면
+  // 저장이 끝난 뒤에도 평문 토큰이 계속 메모리에 남는다.
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setValue('')
+      setStored(null)
+      setReveal(false)
+      return
+    }
+
     setValue('')
     setError(null)
     setReveal(false)
@@ -96,6 +104,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
     setStored(null)
     setValue('')
     setError(null)
+    setReveal(false)
   }
 
   return (

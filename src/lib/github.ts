@@ -177,6 +177,13 @@ function buildHeaders(override?: string): HeadersInit {
 }
 
 async function getJson<T>(url: string, tokenOverride?: string): Promise<T> {
+  // 자격 증명을 다른 호스트로 보내지 않는다는 것을 관례가 아니라 구조로 보장한다.
+  // GitHub 응답에는 *_url 필드가 많아서, 나중에 그 값을 그대로 넘기는 코드가
+  // 하나만 생겨도 토큰이 외부로 나갈 수 있다.
+  if (!url.startsWith(`${API}/`)) {
+    throw new GitHubError('unknown', '허용되지 않은 주소로의 요청을 차단했어요.')
+  }
+
   let response: Response
 
   try {
