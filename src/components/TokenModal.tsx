@@ -120,18 +120,17 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="animate-rise relative w-full max-w-lg rounded-3xl border border-white/12 bg-[#0d0d18]/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8"
+        className="animate-rise relative w-full max-w-lg rounded-3xl bg-[#14141f] p-6 sm:p-8"
+        style={{
+          // 그라디언트는 모달 배경에만. 위에 겹치는 블러 요소를 두지 않는다.
+          backgroundImage:
+            'linear-gradient(150deg, rgba(167,139,250,0.20) 0%, rgba(167,139,250,0.04) 42%, rgba(255,255,255,0) 72%)',
+        }}
       >
-        <div className="pointer-events-none absolute -top-20 -right-12 h-48 w-48 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 opacity-20 blur-3xl" />
-
-        <div className="relative">
-          <span className="text-xs font-semibold tracking-[0.2em] text-white/40 uppercase">
-            {triggeredByRateLimit ? 'Rate limit reached' : 'Personal access token'}
-          </span>
-
-          <h2 id={titleId} className="mt-2 text-2xl font-black tracking-tight text-white">
+        <div>
+          <h2 id={titleId} className="text-2xl font-black tracking-tight text-white">
             {triggeredByRateLimit
-              ? 'GitHub 개인 토큰(PAT)을 입력하여 한도를 해제하세요'
+              ? 'GitHub 개인 토큰(PAT)으로 한도를 늘릴 수 있어요'
               : 'GitHub 개인 토큰 관리'}
           </h2>
 
@@ -142,7 +141,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
           </p>
 
           {/* 사용자가 무엇에 동의하는지 명확히 알 수 있어야 한다 */}
-          <ul className="mt-4 space-y-1.5 rounded-2xl border border-white/8 bg-white/[0.03] p-4 text-xs leading-relaxed text-white/50">
+          <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/[0.05] p-4 text-xs leading-relaxed text-white/50">
             <li>
               · <strong className="font-semibold text-white/75">권한(scope)은 선택하지 마세요.</strong>{' '}
               공개 정보만 읽으므로 스코프 없는 토큰으로 충분합니다.
@@ -155,7 +154,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
           </ul>
 
           {stored ? (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3">
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-emerald-400/15 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-emerald-200">현재 저장된 토큰</p>
                 <p className="mt-0.5 truncate font-mono text-xs text-emerald-100/70">
@@ -165,7 +164,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
               <button
                 type="button"
                 onClick={handleClear}
-                className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200"
+                className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:bg-rose-500/20 hover:text-rose-200"
               >
                 토큰 삭제
               </button>
@@ -173,7 +172,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
           ) : null}
 
           {!storageAvailable ? (
-            <p className="mt-4 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-xs text-amber-200">
+            <p className="mt-4 rounded-2xl bg-amber-400/15 px-4 py-3 text-xs text-amber-200">
               이 브라우저는 저장소 접근이 차단되어 있어 토큰을 기억할 수 없어요. 시크릿 모드라면
               일반 창에서 다시 시도해 주세요.
             </p>
@@ -196,7 +195,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
                 autoCorrect="off"
                 spellCheck={false}
                 disabled={checking}
-                className="h-12 w-full rounded-xl border border-white/15 bg-white/8 pr-16 pl-4 font-mono text-sm text-white placeholder-white/25 outline-none transition focus:border-violet-400/60 focus:bg-white/12 focus:ring-4 focus:ring-violet-500/20 disabled:opacity-50"
+                className="h-12 w-full rounded-xl bg-white/[0.08] pr-16 pl-4 font-mono text-sm text-white placeholder-white/25 outline-none transition focus:bg-white/[0.13] focus:ring-2 focus:ring-violet-400/70 disabled:opacity-50"
               />
               <button
                 type="button"
@@ -218,7 +217,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
               <button
                 type="submit"
                 disabled={checking || value.trim().length === 0}
-                className="h-12 flex-1 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 font-bold text-white shadow-lg shadow-violet-500/25 transition hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+                className="h-12 flex-1 rounded-xl bg-violet-500 font-bold text-white transition hover:bg-violet-400 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {checking ? (
                   <span className="flex items-center justify-center gap-2">
@@ -233,7 +232,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
               <button
                 type="button"
                 onClick={onClose}
-                className="h-12 rounded-xl border border-white/15 px-5 font-semibold text-white/60 transition hover:bg-white/5 hover:text-white/90"
+                className="h-12 rounded-xl bg-white/[0.07] px-5 font-semibold text-white/60 transition hover:bg-white/12 hover:text-white/90"
               >
                 나중에
               </button>
@@ -246,7 +245,7 @@ function TokenModal({ open, triggeredByRateLimit, onClose, onSaved }: TokenModal
             rel="noreferrer noopener"
             className="mt-4 inline-block text-xs font-medium text-violet-300/80 transition hover:text-violet-200"
           >
-            토큰 발급하러 가기 (스코프 미선택 상태로 열립니다) ↗
+            토큰 발급하러 가기 (권한은 선택하지 않은 상태로 열립니다) ↗
           </a>
         </div>
       </div>

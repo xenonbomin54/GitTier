@@ -37,13 +37,12 @@ function TierBadge({ result }: TierBadgeProps) {
             cy="100"
             r={RADIUS}
             fill="none"
-            stroke={tier.ring}
+            stroke={tier.color}
             strokeWidth="12"
             strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - filled)}
             className="transition-[stroke-dashoffset] duration-1000 ease-out"
-            style={{ filter: `drop-shadow(0 0 10px ${tier.ring}90)` }}
           />
         </svg>
 
@@ -63,9 +62,10 @@ function TierBadge({ result }: TierBadgeProps) {
         </span>
 
         <div
-          className={`mt-2 inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r px-5 py-2.5 shadow-lg ${tier.gradient} ${tier.glow}`}
+          className="mt-2 inline-flex items-center gap-3 rounded-2xl px-5 py-2.5"
+          style={{ backgroundColor: tier.color }}
         >
-          <span className="text-2xl font-black tracking-tight text-black/80 drop-shadow-sm sm:text-3xl">
+          <span className="text-2xl font-black tracking-tight text-black/80 sm:text-3xl">
             {tier.name}
           </span>
           <span className="text-sm font-bold text-black/50">{tier.label}</span>
@@ -81,8 +81,11 @@ function TierBadge({ result }: TierBadgeProps) {
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
               <div
-                className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-1000 ease-out ${nextTier.gradient}`}
-                style={{ width: `${Math.round(progressToNext * 100)}%` }}
+                className="h-full rounded-full transition-[width] duration-1000 ease-out"
+                style={{
+                  width: `${Math.round(progressToNext * 100)}%`,
+                  backgroundColor: nextTier.color,
+                }}
               />
             </div>
           </div>

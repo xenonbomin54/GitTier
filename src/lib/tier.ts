@@ -34,14 +34,10 @@ export interface Tier {
   name: TierName
   label: string
   min: number
-  /** 배지·링에 쓰는 그라디언트 (from → to) */
-  gradient: string
-  /** 글로우 그림자 */
-  glow: string
   /** 텍스트 강조색 */
   text: string
-  /** 링 stroke 색 */
-  ring: string
+  /** 티어 대표색. 링 stroke·게이지·배지 배경·카드 배경 그라디언트에 함께 쓴다. */
+  color: string
 }
 
 /** 점수 오름차순. 인덱스가 곧 티어 단계다. */
@@ -50,73 +46,57 @@ export const TIERS: Tier[] = [
     name: 'Bronze',
     label: '브론즈',
     min: 0,
-    gradient: 'from-amber-700 to-orange-800',
-    glow: 'shadow-amber-700/40',
     text: 'text-amber-500',
-    ring: '#b45309',
+    color: '#d97706',
   },
   {
     name: 'Silver',
     label: '실버',
     min: 150,
-    gradient: 'from-slate-300 to-slate-500',
-    glow: 'shadow-slate-400/40',
     text: 'text-slate-300',
-    ring: '#cbd5e1',
+    color: '#cbd5e1',
   },
   {
     name: 'Gold',
     label: '골드',
     min: 300,
-    gradient: 'from-yellow-300 to-amber-500',
-    glow: 'shadow-amber-400/40',
     text: 'text-amber-300',
-    ring: '#fbbf24',
+    color: '#fbbf24',
   },
   {
     name: 'Platinum',
     label: '플래티넘',
     min: 450,
-    gradient: 'from-emerald-300 to-teal-500',
-    glow: 'shadow-emerald-400/40',
     text: 'text-emerald-300',
-    ring: '#34d399',
+    color: '#34d399',
   },
   {
     name: 'Diamond',
     label: '다이아몬드',
     min: 580,
-    gradient: 'from-cyan-300 to-blue-500',
-    glow: 'shadow-cyan-400/40',
     text: 'text-cyan-300',
-    ring: '#22d3ee',
+    color: '#22d3ee',
   },
   {
     name: 'Master',
     label: '마스터',
     min: 700,
-    gradient: 'from-fuchsia-400 to-purple-600',
-    glow: 'shadow-fuchsia-500/40',
     text: 'text-fuchsia-300',
-    ring: '#e879f9',
+    color: '#e879f9',
   },
   {
     name: 'Grandmaster',
     label: '그랜드마스터',
     min: 800,
-    gradient: 'from-rose-400 to-red-600',
-    glow: 'shadow-rose-500/40',
     text: 'text-rose-300',
-    ring: '#fb7185',
+    color: '#fb7185',
   },
   {
     name: 'Challenger',
     label: '챌린저',
     min: 900,
-    gradient: 'from-amber-200 via-sky-300 to-fuchsia-400',
-    glow: 'shadow-sky-400/50',
     text: 'text-sky-200',
-    ring: '#7dd3fc',
+    color: '#7dd3fc',
   },
 ]
 

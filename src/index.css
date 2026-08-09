@@ -17,6 +17,13 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* Tailwind v4의 프리플라이트는 버튼 커서를 default로 되돌린다.
+     누를 수 있는 요소는 손가락 커서로 보이는 편이 훨씬 명확하다. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* 배경 블롭 · 카드 등장 · 티어 링 글로우용 키프레임 */

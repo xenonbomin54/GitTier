@@ -34,14 +34,14 @@ function Username({ onSubmit, loading }: UsernameProps) {
           autoCapitalize="none"
           spellCheck={false}
           disabled={loading}
-          className="h-14 w-full rounded-full border border-white/15 bg-white/8 pr-5 pl-10 text-base text-white placeholder-white/30 backdrop-blur-xl transition outline-none focus:border-violet-400/60 focus:bg-white/12 focus:ring-4 focus:ring-violet-500/20 disabled:opacity-50"
+          className="h-14 w-full rounded-full bg-white/[0.07] pr-5 pl-10 text-base text-white placeholder-white/30 transition outline-none focus:bg-white/[0.12] focus:ring-2 focus:ring-violet-400/70 disabled:opacity-50"
         />
       </div>
 
       <button
         type="submit"
         disabled={loading || value.trim().length === 0}
-        className="h-14 shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-8 font-bold text-white shadow-lg shadow-violet-500/30 transition hover:scale-[1.03] hover:shadow-violet-500/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+        className="h-14 shrink-0 rounded-full bg-violet-500 px-8 font-bold text-white transition hover:bg-violet-400 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {loading ? (
           <span className="flex items-center gap-2">
@@ -49,7 +49,7 @@ function Username({ onSubmit, loading }: UsernameProps) {
             분석 중...
           </span>
         ) : (
-          '분석 시작!'
+          '분석 시작'
         )}
       </button>
     </form>

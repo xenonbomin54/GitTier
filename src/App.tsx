@@ -6,6 +6,15 @@ import { fetchGitHubStats, GitHubError } from './lib/github'
 import type { GitHubStats } from './lib/github'
 import { readToken } from './lib/token'
 
+/** 검색 전/후 모두 같은 제목을 쓴다. 결과 화면에서는 버튼으로 감싸 처음으로 돌아간다. */
+const TITLE = (
+  <>
+    즉석에서 보는
+    <br />
+    <span className="text-violet-200">내 GITHUB 티어</span>
+  </>
+)
+
 function App() {
   const [stats, setStats] = useState<GitHubStats | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -75,6 +84,14 @@ function App() {
     }
   }, [modalFromRateLimit, pendingUsername])
 
+  /** 결과 화면에서 제목을 눌렀을 때. 검색 전 상태로 되돌린다. */
+  const handleReset = useCallback(() => {
+    setStats(null)
+    setError(null)
+    setPendingUsername(null)
+    window.scrollTo({ top: 0 })
+  }, [])
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#06060c]">
       {/* 배경 그라디언트 메시 */}
@@ -90,37 +107,51 @@ function App() {
         />
       </div>
 
-      <header
-        className={`mx-auto w-full max-w-3xl px-4 text-center transition-all duration-500 ${
-          stats ? 'pt-14 pb-10' : 'pt-24 pb-16 sm:pt-32'
-        }`}
-      >
+      {/* 토큰 상태 · 관리.
+          제목 바로 위에 두면 헤드라인과 크기 경쟁을 하므로 우측 상단 유틸리티 자리로 뺀다. */}
+      <div className="absolute top-4 right-4 z-20 sm:top-5 sm:right-6">
         <button
           type="button"
           onClick={() => {
             setModalFromRateLimit(false)
             setModalOpen(true)
           }}
-          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-white/50 backdrop-blur-xl transition hover:border-white/20 hover:text-white/80"
+          className="group inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/75 transition hover:bg-white/20 hover:text-white active:scale-[0.97]"
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               hasToken ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'
             }`}
           />
-          {hasToken ? '토큰 적용됨 · 시간당 5,000회' : '비인증 · 시간당 60회 (토큰 등록)'}
+          <span>{hasToken ? '토큰 관리하기' : '토큰 연결하기'}</span>
+          <span aria-hidden="true" className="transition group-hover:translate-x-0.5">
+            →
+          </span>
         </button>
+      </div>
 
+      <header
+        className={`mx-auto w-full max-w-3xl px-4 text-center transition-all duration-500 ${
+          stats ? 'pt-20 pb-10' : 'pt-24 pb-16 sm:pt-32'
+        }`}
+      >
         <h1
-          className={`mt-6 font-black tracking-tighter text-white ${
+          className={`font-black tracking-tighter text-white ${
             stats ? 'text-3xl sm:text-4xl' : 'text-5xl sm:text-7xl'
           }`}
         >
-          즉석에서 보는
-          <br />
-          <span className="animate-shimmer bg-gradient-to-r from-violet-300 via-fuchsia-300 to-sky-300 bg-clip-text text-transparent">
-            내 GITHUB 분석
-          </span>
+          {stats ? (
+            <button
+              type="button"
+              onClick={handleReset}
+              title="처음 화면으로 돌아가기"
+              className="rounded-2xl text-center transition hover:opacity-70 active:scale-[0.98]"
+            >
+              {TITLE}
+            </button>
+          ) : (
+            TITLE
+          )}
         </h1>
 
         <p className="mt-4 text-sm text-white/45 sm:text-base">
@@ -134,7 +165,7 @@ function App() {
         {error ? (
           <div
             role="alert"
-            className="animate-rise mx-auto mt-6 flex max-w-xl items-center gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-5 py-4 text-left text-sm text-rose-200 backdrop-blur-xl"
+            className="animate-rise mx-auto mt-6 flex max-w-xl items-center gap-3 rounded-2xl bg-rose-500/15 px-5 py-4 text-left text-sm text-rose-200"
           >
             <span className="text-lg">⚠️</span>
             <span>{error}</span>
@@ -151,11 +182,6 @@ function App() {
 
         {stats ? <Dashboard key={stats.login} stats={stats} /> : null}
 
-        {!stats && !loading && !error && !modalOpen ? (
-          <p className="pb-24 text-center text-sm text-white/25">
-            예시로 <span className="font-semibold text-white/40">torvalds</span> 를 입력해 보세요
-          </p>
-        ) : null}
       </main>
 
       <TokenModal

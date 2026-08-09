@@ -1,4 +1,5 @@
-import type { GitHubStats } from '../lib/github'
+import { useMemo, useState } from 'react'
+import type { GitHubStats, RepoSummary } from '../lib/github'
 import { ACTIVITY_WINDOW_DAYS, REPO_SCAN_LIMIT } from '../lib/github'
 import { calculateTier } from '../lib/tier'
 import TierBadge from './TierBadge'
@@ -51,6 +52,36 @@ function formatJoinDate(iso: string): string {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월`
 }
 
+/** 목록에 보여 줄 저장소 개수. 정렬 기준이 바뀌어도 개수는 같다. */
+const TOP_REPO_COUNT = 5
+
+const REPO_SORTS = [
+  { key: 'stars', label: '스타순' },
+  { key: 'forks', label: '포크순' },
+  { key: 'recent', label: '최근 업데이트' },
+] as const
+
+type RepoSortKey = (typeof REPO_SORTS)[number]['key']
+
+/** 푸시 이력이 없거나 날짜가 깨진 저장소는 0으로 취급해 목록 끝으로 보낸다. */
+function pushedTime(repo: RepoSummary): number {
+  if (!repo.pushedAt) return 0
+  const time = new Date(repo.pushedAt).getTime()
+  return Number.isFinite(time) ? time : 0
+}
+
+function sortRepos(repos: RepoSummary[], key: RepoSortKey): RepoSummary[] {
+  const sorted = [...repos]
+  switch (key) {
+    case 'forks':
+      return sorted.sort((a, b) => b.forks - a.forks)
+    case 'recent':
+      return sorted.sort((a, b) => pushedTime(b) - pushedTime(a))
+    default:
+      return sorted.sort((a, b) => b.stars - a.stars)
+  }
+}
+
 interface DashboardProps {
   stats: GitHubStats
 }
@@ -58,22 +89,30 @@ interface DashboardProps {
 function Dashboard({ stats }: DashboardProps) {
   const result = calculateTier(stats)
 
+  const [repoSort, setRepoSort] = useState<RepoSortKey>('stars')
+  const visibleRepos = useMemo(
+    () => sortRepos(stats.repos, repoSort).slice(0, TOP_REPO_COUNT),
+    [stats.repos, repoSort],
+  )
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 px-4 pb-20">
       {/* 프로필 + 티어 */}
-      <section className="animate-rise relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8">
-        <div
-          className={`pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-gradient-to-br opacity-25 blur-3xl ${result.tier.gradient}`}
-        />
-
-        <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+      <section
+        className="animate-rise rounded-3xl p-6 sm:p-8"
+        style={{
+          // 티어색 그라디언트는 카드 배경으로만 넣는다.
+          backgroundImage: `linear-gradient(150deg, ${result.tier.color}33 0%, rgba(255,255,255,0.07) 45%, rgba(255,255,255,0.02) 100%)`,
+        }}
+      >
+        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
           <img
             src={stats.avatarUrl}
             alt={`${stats.login}의 프로필 이미지`}
             width={96}
             height={96}
             loading="lazy"
-            className={`h-24 w-24 shrink-0 rounded-2xl border-2 border-white/20 object-cover shadow-xl ${result.tier.glow}`}
+            className="h-24 w-24 shrink-0 rounded-2xl object-cover"
           />
 
           <div className="flex-1 text-center sm:text-left">
@@ -101,7 +140,7 @@ function Dashboard({ stats }: DashboardProps) {
           </div>
         </div>
 
-        <div className="relative mt-8 border-t border-white/10 pt-8">
+        <div className="mt-8 pt-8">
           <TierBadge result={result} />
         </div>
       </section>
@@ -117,7 +156,7 @@ function Dashboard({ stats }: DashboardProps) {
               ? `최근 ${REPO_SCAN_LIMIT}개 저장소 기준 (일부 누락)`
               : '포크 저장소 제외'
           }
-          accent="from-amber-300 to-orange-500"
+          accent="#f59e0b"
           delayMs={0}
         />
         <StatCard
@@ -125,7 +164,7 @@ function Dashboard({ stats }: DashboardProps) {
           label="팔로워"
           value={stats.followers}
           hint={`팔로잉 ${stats.following.toLocaleString('ko-KR')}명`}
-          accent="from-sky-300 to-blue-500"
+          accent="#38bdf8"
           delayMs={60}
         />
         <StatCard
@@ -134,7 +173,7 @@ function Dashboard({ stats }: DashboardProps) {
           value={stats.publicRepos}
           suffix="개"
           hint={`포크 ${stats.totalForks.toLocaleString('ko-KR')}회`}
-          accent="from-emerald-300 to-teal-500"
+          accent="#34d399"
           delayMs={120}
         />
         <StatCard
@@ -148,29 +187,26 @@ function Dashboard({ stats }: DashboardProps) {
               : `최근 ${ACTIVITY_WINDOW_DAYS}일 공개 이벤트`
           }
           unavailable={stats.activityUnavailable}
-          accent="from-fuchsia-400 to-purple-600"
+          accent="#c084fc"
           delayMs={180}
         />
       </section>
 
       {/* 점수 구성 */}
       <section
-        className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+        className="animate-rise rounded-3xl bg-gradient-to-b from-white/[0.08] to-white/[0.025] p-6 sm:p-8"
         style={{ animationDelay: '240ms' }}
       >
         <h3 className="text-lg font-bold text-white">점수 구성</h3>
-        <p className="mt-1 text-xs text-white/40">
-          스타·팔로워는 편차가 커서 로그 스케일로 환산합니다.
-        </p>
 
         {result.activityUnavailable ? (
-          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+          <p className="mt-3 rounded-xl bg-amber-400/15 px-3 py-2 text-xs text-amber-200">
             활동량을 가져오지 못해 나머지 항목만으로 환산한 점수입니다. 실제 티어와 다를 수 있어요.
           </p>
         ) : null}
 
         {stats.repoStatsTruncated ? (
-          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+          <p className="mt-3 rounded-xl bg-amber-400/15 px-3 py-2 text-xs text-amber-200">
             공개 저장소가 {stats.publicRepos.toLocaleString('ko-KR')}개라 최근 {REPO_SCAN_LIMIT}개만
             집계했습니다. 스타 합계와 언어 분포가 실제보다 적게 나올 수 있어요.
           </p>
@@ -191,8 +227,11 @@ function Dashboard({ stats }: DashboardProps) {
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
                 <div
-                  className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-1000 ease-out ${result.tier.gradient}`}
-                  style={{ width: `${(item.points / item.max) * 100}%` }}
+                  className="h-full rounded-full transition-[width] duration-1000 ease-out"
+                  style={{
+                    width: `${(item.points / item.max) * 100}%`,
+                    backgroundColor: result.tier.color,
+                  }}
                 />
               </div>
             </li>
@@ -202,37 +241,55 @@ function Dashboard({ stats }: DashboardProps) {
 
       {/* 언어 분포 */}
       <section
-        className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+        className="animate-rise rounded-3xl bg-gradient-to-b from-white/[0.08] to-white/[0.025] p-6 sm:p-8"
         style={{ animationDelay: '300ms' }}
       >
         <h3 className="text-lg font-bold text-white">주 사용 언어</h3>
-        <p className="mt-1 mb-6 text-xs text-white/40">
-          공개 저장소의 대표 언어 기준
-          {stats.repoStatsTruncated ? ` · 최근 ${REPO_SCAN_LIMIT}개만 집계` : ''}
-        </p>
-        <LanguageBar languages={stats.languages} />
+        <div className="mt-6">
+          <LanguageBar languages={stats.languages} />
+        </div>
       </section>
 
       {/* 대표 저장소 */}
-      {stats.topRepos.length > 0 ? (
+      {stats.repos.length > 0 ? (
         <section
-          className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+          className="animate-rise rounded-3xl bg-gradient-to-b from-white/[0.08] to-white/[0.025] p-6 sm:p-8"
           style={{ animationDelay: '360ms' }}
         >
-          <h3 className="text-lg font-bold text-white">대표 저장소</h3>
-          <p className="mt-1 mb-6 text-xs text-white/40">
-            스타가 많은 순
-            {stats.repoStatsTruncated ? ` · 최근 ${REPO_SCAN_LIMIT}개 중에서` : ''}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-white">대표 저장소</h3>
 
-          <ul className="space-y-3">
-            {stats.topRepos.map((repo) => (
+            <div
+              role="group"
+              aria-label="저장소 정렬 기준"
+              className="flex gap-1 rounded-full bg-white/[0.06] p-1"
+            >
+              {REPO_SORTS.map((sort) => (
+                <button
+                  key={sort.key}
+                  type="button"
+                  onClick={() => setRepoSort(sort.key)}
+                  aria-pressed={repoSort === sort.key}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    repoSort === sort.key
+                      ? 'bg-white/15 text-white'
+                      : 'text-white/50 hover:text-white/85'
+                  }`}
+                >
+                  {sort.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ul className="mt-6 space-y-3">
+            {visibleRepos.map((repo) => (
               <li key={repo.name}>
                 <a
                   href={repo.url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-start justify-between gap-4 rounded-2xl border border-white/8 bg-white/[0.03] p-4 transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07]"
+                  className="flex items-start justify-between gap-4 rounded-2xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-4 transition hover:-translate-y-0.5 hover:from-white/[0.13] hover:to-white/[0.05]"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-white/90">{repo.name}</p>

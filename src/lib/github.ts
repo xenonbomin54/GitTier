@@ -57,6 +57,8 @@ interface RawRepo {
   forks_count: number
   fork: boolean
   archived: boolean
+  /** 빈 저장소는 null로 온다. */
+  pushed_at: string | null
 }
 
 interface RawEvent {
@@ -72,6 +74,8 @@ export interface RepoSummary {
   stars: number
   forks: number
   archived: boolean
+  /** 마지막 푸시 시각. 정렬용이며 푸시 이력이 없으면 null. */
+  pushedAt: string | null
 }
 
 export interface LanguageStat {
@@ -102,7 +106,8 @@ export interface GitHubStats {
    * "활동이 0건"과 "조회 실패"는 전혀 다른 상태라서 반드시 구분해야 한다.
    */
   activityUnavailable: boolean
-  topRepos: RepoSummary[]
+  /** 포크를 제외한 스캔 범위 내 전체 저장소. 정렬·상위 N개 추출은 화면에서 한다. */
+  repos: RepoSummary[]
   languages: LanguageStat[]
   /** 저장소가 스캔 한도를 넘어 스타·언어 집계가 일부만 반영된 경우 true */
   repoStatsTruncated: boolean
@@ -277,10 +282,11 @@ function summarizeRepos(repos: RawRepo[]) {
   // 점수 집계와 동일한 필터를 쓴다. archived를 여기서만 빼면
   // 보관된 저장소의 스타는 점수에 들어가는데 목록에는 안 보여서
   // 사용자가 자기 점수를 화면으로 설명할 수 없게 된다.
-  const topRepos: RepoSummary[] = repos
+  // 화면에서 정렬 기준을 바꿀 수 있으므로 여기서 상위 N개로 자르지 않는다.
+  // 스타순 상위 5개만 넘기면 "포크 많은 순"이 그 5개 안에서의 순서가 되어
+  // 실제 포크 상위 저장소를 영영 보여 줄 수 없다.
+  const summaries: RepoSummary[] = repos
     .filter((repo) => !repo.fork)
-    .sort((a, b) => b.stargazers_count - a.stargazers_count)
-    .slice(0, 5)
     .map((repo) => ({
       name: repo.name,
       url: safeHttpUrl(repo.html_url) ?? '',
@@ -289,9 +295,10 @@ function summarizeRepos(repos: RawRepo[]) {
       stars: repo.stargazers_count,
       forks: repo.forks_count,
       archived: repo.archived,
+      pushedAt: repo.pushed_at,
     }))
 
-  return { totalStars, totalForks, languages, topRepos }
+  return { totalStars, totalForks, languages, repos: summaries }
 }
 
 /**
@@ -411,7 +418,7 @@ export async function fetchGitHubStats(rawUsername: string): Promise<GitHubStats
   }
 
   const repos = await fetchAllRepos(encoded, user.public_repos)
-  const { totalStars, totalForks, languages, topRepos } = summarizeRepos(repos)
+  const { totalStars, totalForks, languages, repos: repoSummaries } = summarizeRepos(repos)
 
   return {
     login: user.login,
@@ -431,7 +438,7 @@ export async function fetchGitHubStats(rawUsername: string): Promise<GitHubStats
     totalForks,
     recentActivity: events === null ? 0 : countRecentActivity(events),
     activityUnavailable: events === null,
-    topRepos,
+    repos: repoSummaries,
     languages,
     repoStatsTruncated: user.public_repos > REPO_SCAN_LIMIT,
   }

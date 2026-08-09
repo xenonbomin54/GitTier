@@ -8,6 +8,7 @@ interface StatCardProps {
   hint?: string
   /** 값을 못 가져온 경우. 0으로 보여 주면 "0건"과 구분이 안 된다. */
   unavailable?: boolean
+  /** 카드 배경 그라디언트에 섞을 강조색 (hex) */
   accent: string
   delayMs?: number
 }
@@ -30,20 +31,20 @@ function StatCard({
 }: StatCardProps) {
   return (
     <div
-      className="animate-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
-      style={{ animationDelay: `${delayMs}ms` }}
+      className="animate-rise rounded-2xl p-5"
+      style={{
+        animationDelay: `${delayMs}ms`,
+        // 그라디언트는 카드 배경에만. 위에 떠 있는 블러 요소를 쓰지 않는다.
+        backgroundImage: `linear-gradient(150deg, ${accent}33 0%, rgba(255,255,255,0.07) 55%, rgba(255,255,255,0.025) 100%)`,
+      }}
     >
-      <div
-        className={`pointer-events-none absolute -top-12 -right-10 h-28 w-28 rounded-full bg-gradient-to-br opacity-20 blur-2xl transition duration-300 group-hover:opacity-40 ${accent}`}
-      />
-
-      <div className="relative flex items-center gap-2 text-white/50">
+      <div className="flex items-center gap-2 text-white/50">
         <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
         <span className="text-xs font-semibold tracking-wide">{label}</span>
       </div>
 
       <p
-        className={`relative mt-3 text-3xl font-black tracking-tight tabular-nums ${
+        className={`mt-3 text-3xl font-black tracking-tight tabular-nums ${
           unavailable ? 'text-white/25' : 'text-white'
         }`}
       >
@@ -53,7 +54,7 @@ function StatCard({
 
       {hint ? (
         <p
-          className={`relative mt-1.5 text-[11px] ${
+          className={`mt-1.5 text-[11px] ${
             unavailable ? 'text-amber-300/70' : 'text-white/35'
           }`}
         >
