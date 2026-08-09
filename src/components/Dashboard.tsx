@@ -1,0 +1,249 @@
+import type { GitHubStats } from '../lib/github'
+import { ACTIVITY_WINDOW_DAYS, REPO_PAGE_LIMIT } from '../lib/github'
+import { calculateTier } from '../lib/tier'
+import TierBadge from './TierBadge'
+import StatCard from './StatCard'
+import LanguageBar from './LanguageBar'
+
+function StarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2.5l2.9 5.9 6.5.95-4.7 4.58 1.11 6.47L12 17.4l-5.81 3-1.11-6.47L.38 9.35l6.5-.95L12 2.5z" />
+    </svg>
+  )
+}
+
+function UsersIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M9 11a4 4 0 100-8 4 4 0 000 8zm0 2c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8.5-2a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm.5 2c-.9 0-1.7.15-2.4.4 1.2.95 1.9 2.2 1.9 3.6v2h5v-2c0-2.2-2.3-4-4.5-4z" />
+    </svg>
+  )
+}
+
+function RepoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M5 3.5A2.5 2.5 0 017.5 1H19a1 1 0 011 1v15a1 1 0 01-1 1H7.5a.5.5 0 000 1H19a1 1 0 110 2H7.5A2.5 2.5 0 015 18.5v-15zm3 .5v11h10V4H8z" />
+    </svg>
+  )
+}
+
+function PulseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      <path d="M2 12h4l3-8 4 16 3-8h6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function ForkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M6 3a3 3 0 00-1 5.83V10a3 3 0 003 3h2v2.17a3 3 0 102 0V13h2a3 3 0 003-3V8.83A3 3 0 1016 8.83V10a1 1 0 01-1 1H9a1 1 0 01-1-1V8.83A3 3 0 006 3z" />
+    </svg>
+  )
+}
+
+function formatJoinDate(iso: string): string {
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return '-'
+  return `${date.getFullYear()}년 ${date.getMonth() + 1}월`
+}
+
+interface DashboardProps {
+  stats: GitHubStats
+}
+
+function Dashboard({ stats }: DashboardProps) {
+  const result = calculateTier(stats)
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 pb-20">
+      {/* 프로필 + 티어 */}
+      <section className="animate-rise relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8">
+        <div
+          className={`pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-gradient-to-br opacity-25 blur-3xl ${result.tier.gradient}`}
+        />
+
+        <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+          <img
+            src={stats.avatarUrl}
+            alt={`${stats.login}의 프로필 이미지`}
+            width={96}
+            height={96}
+            loading="lazy"
+            className={`h-24 w-24 shrink-0 rounded-2xl border-2 border-white/20 object-cover shadow-xl ${result.tier.glow}`}
+          />
+
+          <div className="flex-1 text-center sm:text-left">
+            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              {stats.name ?? stats.login}
+            </h2>
+            <a
+              href={stats.profileUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="mt-0.5 inline-block text-sm font-medium text-white/45 transition hover:text-white/80"
+            >
+              @{stats.login} ↗
+            </a>
+
+            {stats.bio ? (
+              <p className="mt-3 text-sm leading-relaxed text-white/70">{stats.bio}</p>
+            ) : null}
+
+            <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-white/40 sm:justify-start">
+              {stats.company ? <span>🏢 {stats.company}</span> : null}
+              {stats.location ? <span>📍 {stats.location}</span> : null}
+              <span>🗓 {formatJoinDate(stats.createdAt)} 가입</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative mt-8 border-t border-white/10 pt-8">
+          <TierBadge result={result} />
+        </div>
+      </section>
+
+      {/* 핵심 지표 */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          icon={<StarIcon />}
+          label="받은 스타"
+          value={stats.totalStars}
+          hint={stats.repoStatsTruncated ? `최근 ${REPO_PAGE_LIMIT}개 저장소 기준` : '포크 저장소 제외'}
+          accent="from-amber-300 to-orange-500"
+          delayMs={0}
+        />
+        <StatCard
+          icon={<UsersIcon />}
+          label="팔로워"
+          value={stats.followers}
+          hint={`팔로잉 ${stats.following.toLocaleString('ko-KR')}명`}
+          accent="from-sky-300 to-blue-500"
+          delayMs={60}
+        />
+        <StatCard
+          icon={<RepoIcon />}
+          label="공개 저장소"
+          value={stats.publicRepos}
+          suffix="개"
+          hint={`포크 ${stats.totalForks.toLocaleString('ko-KR')}회`}
+          accent="from-emerald-300 to-teal-500"
+          delayMs={120}
+        />
+        <StatCard
+          icon={<PulseIcon />}
+          label="최근 활동"
+          value={stats.recentActivity}
+          suffix="건"
+          hint={`최근 ${ACTIVITY_WINDOW_DAYS}일 공개 이벤트`}
+          accent="from-fuchsia-400 to-purple-600"
+          delayMs={180}
+        />
+      </section>
+
+      {/* 점수 구성 */}
+      <section
+        className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+        style={{ animationDelay: '240ms' }}
+      >
+        <h3 className="text-lg font-bold text-white">점수 구성</h3>
+        <p className="mt-1 text-xs text-white/40">
+          스타·팔로워는 편차가 커서 로그 스케일로 환산합니다.
+        </p>
+
+        <ul className="mt-6 space-y-4">
+          {result.breakdown.map((item) => (
+            <li key={item.key}>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-sm font-semibold text-white/85">{item.label}</span>
+                  <span className="ml-2 text-xs text-white/35">{item.hint}</span>
+                </div>
+                <span className="shrink-0 text-sm tabular-nums text-white/50">
+                  <span className={`font-bold ${result.tier.text}`}>{item.points}</span>
+                  <span className="text-white/25"> / {item.max}</span>
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-1000 ease-out ${result.tier.gradient}`}
+                  style={{ width: `${(item.points / item.max) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* 언어 분포 */}
+      <section
+        className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+        style={{ animationDelay: '300ms' }}
+      >
+        <h3 className="text-lg font-bold text-white">주 사용 언어</h3>
+        <p className="mt-1 mb-6 text-xs text-white/40">공개 저장소의 대표 언어 기준</p>
+        <LanguageBar languages={stats.languages} />
+      </section>
+
+      {/* 대표 저장소 */}
+      {stats.topRepos.length > 0 ? (
+        <section
+          className="animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-8"
+          style={{ animationDelay: '360ms' }}
+        >
+          <h3 className="text-lg font-bold text-white">대표 저장소</h3>
+          <p className="mt-1 mb-6 text-xs text-white/40">스타가 많은 순</p>
+
+          <ul className="space-y-3">
+            {stats.topRepos.map((repo) => (
+              <li key={repo.name}>
+                <a
+                  href={repo.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="flex items-start justify-between gap-4 rounded-2xl border border-white/8 bg-white/[0.03] p-4 transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-white/90">{repo.name}</p>
+                    {repo.description ? (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/45">
+                        {repo.description}
+                      </p>
+                    ) : null}
+                    {repo.language ? (
+                      <span className="mt-2 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">
+                        {repo.language}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 text-xs tabular-nums text-white/50">
+                    <span className="flex items-center gap-1 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <StarIcon />
+                      {repo.stars.toLocaleString('ko-KR')}
+                    </span>
+                    <span className="flex items-center gap-1 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <ForkIcon />
+                      {repo.forks.toLocaleString('ko-KR')}
+                    </span>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <p className="pt-2 text-center text-[11px] leading-relaxed text-white/25">
+        GitHub 공개 API 기준이며, 비공개 저장소와 조직 기여는 포함되지 않습니다.
+        <br />
+        티어는 이 서비스의 자체 점수 기준이며 GitHub 공식 지표가 아닙니다.
+      </p>
+    </div>
+  )
+}
+
+export default Dashboard

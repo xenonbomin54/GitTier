@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# 환경 변수 — 토큰이 들어가므로 절대 커밋 금지
+.env
+.env.*
+!.env.example
+
+# OMC 에이전트 세션 상태
+.omc/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
