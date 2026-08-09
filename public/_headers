@@ -1,0 +1,16 @@
+# Netlify 응답 헤더. public/ 안의 파일이라 빌드 시 dist/로 그대로 복사된다.
+#
+# CSP 본문(default-src, connect-src 등)은 vite.config.ts에서 meta 태그로 주입한다.
+# 여기에는 meta로는 적용되지 않는 지시어만 둔다. CSP는 정책이 여러 개면 각각
+# 독립적으로 적용되므로, meta와 헤더를 나눠 써도 충돌하지 않는다.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
+
+# 파일명에 해시가 붙는 빌드 산출물이라 내용이 바뀌면 이름도 바뀐다.
+# 따라서 영구 캐시해도 안전하다.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

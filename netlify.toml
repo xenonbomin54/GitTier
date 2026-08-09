@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8은 Node 20+ 필요. LTS로 고정해 빌드 환경이 바뀌어도 재현되게 한다.
+  NODE_VERSION = "22"
+
+# SPA 폴백(/* -> /index.html)은 일부러 넣지 않았다.
+# 이 앱은 클라이언트 라우터가 없어서, catch-all을 걸면 오타 난 에셋 경로까지
+# HTML을 돌려주어 진짜 404를 가려 버린다. 라우터를 도입하면 그때 추가할 것:
+#
+# [[redirects]]
+#   from = "/*"
+#   to = "/index.html"
+#   status = 200
